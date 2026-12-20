@@ -2,7 +2,9 @@
 
 **Hosted MCP for PostgreSQL, MySQL, OpenAPI and shared Agent Memory.**
 
-Connect a database or API once, then give each AI client a separate HTTPS link with its own permissions. A read-only query can still expose personal data. [Try the three-order PII demo](https://datamcp.app/pii-protection#demo) to see when a model can match two orders without receiving an email address.
+Connect a database or API once, then give each AI client a separate HTTPS link with its own permissions. A read-only query can still expose personal data.
+
+[Run the local PostgreSQL test](./examples/read-only-orders/) to see why a role that cannot update an order can still read the customer's email. Then [try the same three fictional orders in the interactive demo](https://datamcp.app/pii-protection?utm_source=github&utm_medium=referral&utm_campaign=readonly_orders_v2&utm_content=fixture#demo) to see how a model can match orders without receiving the address.
 
 This repository contains setup instructions for the hosted service. To connect an AI client, copy the complete link URL from the dashboard. You do not need to clone this repository.
 
