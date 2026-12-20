@@ -1,8 +1,10 @@
 # datamcp
 
-**Hosted Model Context Protocol gateway for PostgreSQL, MySQL, and OpenAPI/Swagger, plus a hosted MCP memory server for structured shared Agent Memory.**
+**Hosted MCP for PostgreSQL, MySQL, OpenAPI and shared Agent Memory.**
 
-`datamcp` turns a PostgreSQL 12+ database, MySQL database, OpenAPI 3.x API, or Agent Memory project into a managed remote HTTPS Model Context Protocol endpoint for AI clients. It hosts the transport and memory layer, authenticates MCP clients separately, and applies source permissions and project scope per MCP link.
+Connect a database or API once, then give each AI client a separate HTTPS link with its own permissions. A read-only query can still expose personal data. [Try the three-order PII demo](https://datamcp.app/pii-protection#demo) to see when a model can match two orders without receiving an email address.
+
+This repository contains setup instructions for the hosted service. To connect an AI client, copy the complete link URL from the dashboard. You do not need to clone this repository.
 
 - Website: [datamcp.app](https://datamcp.app)
 - Dashboard: [dashboard.datamcp.app](https://dashboard.datamcp.app)
@@ -13,13 +15,22 @@
 - Security model: [SECURITY.md](./SECURITY.md)
 - Cline installation instructions: [llms-install.md](./llms-install.md)
 
+## Make a first request
+
+1. Download the [one-route OpenAPI example](https://datamcp.app/examples/datamcp-health.openapi.json). In the [dashboard](https://dashboard.datamcp.app), add an OpenAPI source, upload the file and select **None** for upstream authentication.
+2. Verify that the only operation is `GET /health`. Save the source. Activating the MCP link requires a trial or a paid plan.
+3. Choose a private GET-only link. Use its setup guide to authenticate the client. The public health endpoint needs no API credentials, but the MCP client still authenticates to datamcp.
+4. Ask the client to run `list_api_endpoints` to discover the route. Then run `call_endpoint` once with method `GET` and path `/health`. A healthy service returns HTTP 200 and a body with `status` set to `ok`. Listing the route alone does not contact the API.
+
+See the [Swagger walkthrough](https://datamcp.app/blog/swagger-to-mcp-server) for the prompts and troubleshooting steps.
+
 ## When to use datamcp
 
 Use `datamcp` when Cursor, Claude, ChatGPT, VS Code, or another compatible remote MCP client needs controlled access to:
 
-- a PostgreSQL or MySQL database without storing the database connection string in the AI client's configuration;
-- a REST API described by OpenAPI 3.x, Swagger UI, or Redoc without generating and deploying a separate MCP server;
-- shared, project-scoped memory that compatible AI clients can search, append to, compact, and use for handoffs;
+- a PostgreSQL or MySQL database without storing the database connection string in the AI client's configuration
+- a REST API described by OpenAPI 3.x, Swagger UI, or Redoc without generating and deploying a separate MCP server
+- shared, project-scoped memory that compatible AI clients can search, append to, compact, and use for handoffs
 - separate MCP links for different clients or users, each with its own authentication and source permissions.
 
 `datamcp` hosts the MCP transport and control layer. It is not a marketplace for proxying arbitrary third-party MCP servers.
@@ -35,16 +46,28 @@ Use `datamcp` when Cursor, Claude, ChatGPT, VS Code, or another compatible remot
 
 MariaDB and other database engines are not currently supported.
 
+## Private databases and personal data
+
+For direct database connections, datamcp stores the encrypted credentials. For a private PostgreSQL or MySQL database, run [Local Agent Tunnel](https://datamcp.app/local-agent-tunnel) on a machine that can reach it. The agent connects outbound and must stay online. MySQL requires `@datamcp/agent` 0.1.11 or newer. The password stays on the agent host. SQL requests and results still pass through datamcp cloud.
+
+Start with a database role that can read only the necessary tables and columns. Exclude any field that must stay inside the network at the database level.
+
+- On a PostgreSQL test source, preview **Source PII** before saving. Keep, tokenize, redact or omit a column. Protected mode restricts queries to reads and limits filters on protected columns. Saved rules apply to all links on that source.
+- For MySQL, restrict columns with grants or a view. Compatible mode provides best-effort scanning. The PostgreSQL Protected mode and dashboard preview steps do not apply to MySQL.
+- For OpenAPI, limit response fields at the upstream API. Database column rules do not filter API responses or Agent Memory entries.
+
+See the [PII test with fictional support tickets](https://datamcp.app/blog/postgres-mcp-pii-masking) for expected results and a forbidden filter.
+
 ## PostgreSQL MCP
 
 PostgreSQL connections expose schema and query tools through a hosted MCP endpoint.
 
 - Read Only permits `SELECT`.
-- Read, Write & Delete permits `SELECT`, `INSERT`, `UPDATE`, and `DELETE`, but not DDL.
-- Full Access permits operations allowed by the effective database credentials.
+- Read and write permits `SELECT`, `INSERT`, `UPDATE`, and `DELETE`, but not DDL.
+- Full access remains bounded by the database role, link policy and source restrictions.
 - Custom permissions can restrict operations by table.
 - PostgreSQL query activity and permission denials are available for review.
-- Connection credentials are encrypted at rest with AES-256-GCM.
+- Direct connection credentials are encrypted at rest with AES-256-GCM.
 
 Product overview: [PostgreSQL MCP server](https://datamcp.app/postgresql-mcp-server)
 
@@ -55,26 +78,26 @@ MySQL connections expose schema context and single-statement SQL execution throu
 - Schema discovery covers tables and views, columns, primary keys, foreign keys, and indexes.
 - MCP link policy narrows allowed operations and remains bounded by the effective MySQL grants.
 - MySQL query execution and denied operations use the database activity path.
-- MySQL credentials remain server-side rather than being copied into each AI client.
+- The client uses the MCP URL and its own authentication. Keep the MySQL password out of the client.
 
 Product overview: [MySQL MCP server](https://datamcp.app/mysql-mcp-server)
 
 Practical MySQL resources:
 
-- [MySQL AI access security kit](https://datamcp.app/resources/mysql-ai-access-security-kit) — a downloadable SQL template for a host-scoped account, TLS, explicit table grants, effective-account checks, denial tests, and emergency revocation.
-- [Connect MySQL to Cursor with MCP](https://datamcp.app/blog/connect-mysql-to-cursor-mcp) — restricted-user setup, MCP configuration, and allowed/denied verification.
-- [MySQL MCP server comparison](https://datamcp.app/blog/best-mysql-mcp-servers-2026) — local, self-hosted, multi-engine, and hosted deployment options with ownership disclosure.
+- [MySQL AI access security kit](https://datamcp.app/resources/mysql-ai-access-security-kit) · a downloadable SQL template for a host-scoped account, TLS, explicit table grants, effective-account checks, denial tests, and emergency revocation.
+- [Connect MySQL to Cursor with MCP](https://datamcp.app/blog/connect-mysql-to-cursor-mcp) · restricted-user setup, MCP configuration, and allowed/denied verification.
+- [MySQL MCP server comparison](https://datamcp.app/blog/best-mysql-mcp-servers-2026) · local, self-hosted, multi-engine, and hosted deployment options with ownership disclosure.
 
 ## OpenAPI and Swagger MCP
 
-OpenAPI connections expose four schema-aware MCP tools:
+OpenAPI connections expose four MCP tools.
 
 - `list_api_endpoints`
 - `get_endpoint_details`
 - `get_api_schema`
 - `call_endpoint`
 
-Upstream API authentication can use an API key, a pre-issued Bearer token, HTTP Basic authentication, or custom headers. Credentials remain on the `datamcp` connection and are injected into approved upstream calls.
+In the first-source wizard, choose None, an API key header or a Bearer token. For authenticated APIs, datamcp stores the upstream credential on the connection and adds it to approved calls.
 
 Read Only links permit `GET` and `HEAD` while blocking `POST`, `PUT`, `PATCH`, and `DELETE`. Individual operations can also be hidden from discovery and execution.
 
@@ -93,7 +116,7 @@ Agent Memory provides a hosted shared project record for compatible AI clients s
 - Full Access can apply canonical Rules or Project Summary changes directly for an owner/admin API key user.
 - Work-log entries are append-only. Compaction can archive entries from default results without deleting them.
 - Search uses PostgreSQL full-text search and filters, not vector embeddings or semantic recall.
-- The AI client must explicitly call memory tools; `datamcp` does not automatically write after every task.
+- The AI client must explicitly call memory tools. `datamcp` does not automatically write after every task.
 
 Product overview: [Hosted MCP Memory Server](https://datamcp.app/mcp-memory-server)
 
@@ -104,7 +127,7 @@ Two separate security boundaries are involved:
 1. The MCP client authenticates to `datamcp` with an API key or OAuth 2.0 with PKCE.
 2. `datamcp` uses the connection credential to access PostgreSQL, MySQL, or an upstream REST API. Agent Memory uses hosted project storage instead of an external source credential.
 
-Authentication identifies the MCP client. The MCP link then narrows the operations available to that client. Backend database grants or upstream API authorization remain an independent boundary.
+A workspace key can authorize multiple links. Keep it in private client settings and out of Git, issue reports and chat. Authentication identifies the MCP client. The MCP link then narrows the operations available to that client. Backend database grants or upstream API authorization remain an independent boundary.
 
 Gateway overview: [MCP gateway](https://datamcp.app/mcp-gateway)
 
@@ -121,24 +144,25 @@ Setup guides: [Cursor](https://datamcp.app/integrations/cursor), [Claude](https:
 
 ## Plans
 
-| Plan | Price | Source connections | MCP links | Members | Activity retention |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Free | $0 | 1 | 1 | 2 | 7 days |
-| Pro | $19/month | 3 | 5 | 5 | 30 days |
-| Enterprise | $49/month | 15 | 50 | 25 | 365 days |
+| Plan | Monthly | Annual, paid upfront | Sources | MCP links | Members including owner | Agent Memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Developer | $29 | $228 | 3 | 5 | 3 | 10 MB |
+| Team | $79 | $708 | 10 | 25 | 10 | 100 MB |
 
-See the [pricing page](https://datamcp.app/pricing) for the current public plan details.
+Both plans include 30 days of activity history and Local Agent access. Team includes one PostgreSQL database monitor. Eligible users can start one 14-day trial across all plans and workspaces. A card is required. Check the first charge date and amount in Stripe and cancel before that date to avoid a charge.
+
+See [current pricing](https://datamcp.app/pricing) for details. Existing customers should check their workspace billing terms.
 
 ## Current limitations
 
 `datamcp` does not currently offer:
 
-- MariaDB and database engines other than PostgreSQL and MySQL;
-- a self-hosted or on-premise edition;
-- SSO or SAML;
-- upstream OAuth authorization flows or automatic upstream token refresh;
-- activity logging for OpenAPI endpoint calls;
-- published SOC 2, HIPAA, or ISO 27001 certification claims;
+- MariaDB and database engines other than PostgreSQL and MySQL
+- a self-hosted or on-premise edition
+- SSO or SAML
+- upstream OAuth authorization flows or automatic upstream token refresh
+- activity logging for OpenAPI endpoint calls
+- published SOC 2, HIPAA, or ISO 27001 certification claims
 - a published uptime SLA.
 
 ## Canonical metadata
@@ -155,15 +179,16 @@ Public product claims are reviewed against the current application behavior befo
 
 ## Registry and ecosystem profiles
 
-These profiles refer to the same hosted `datamcp` service and canonical `io.github.mironovisa/datamcp` Registry identity:
+Use the same package identity, `io.github.mironovisa/datamcp`, when comparing directory entries. A directory may display a base transport URL. Copy the complete URL from your link's setup guide when configuring a client.
 
-- [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.mironovisa%2Fdatamcp) — canonical package metadata;
-- [Smithery](https://smithery.ai/servers/mironovisa/datamcp) — verified server profile;
-- [Glama](https://glama.ai/mcp/connectors/io.github.mironovisa/datamcp) — hosted connector profile;
-- [MCPServers.org](https://mcpservers.org/servers/datamcp-app-docs) — documentation profile;
-- [MCP Server Hub](https://mcpserver.dev/s/datamcp-hosted-mcp-gateway_xap6f5n) — curated directory listing.
+- [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.mironovisa%2Fdatamcp)
+- [Glama](https://glama.ai/mcp/connectors/io.github.mironovisa/datamcp)
+- [MCPServers.org](https://mcpservers.org/servers/datamcp-app-docs)
+- [MCP Central](https://mcpcentral.io/servers/io.github.mironovisa/datamcp)
+- [MCP Server Hub for the gateway](https://mcpserver.dev/s/datamcp-hosted-mcp-gateway_xap6f5n)
+- [MCP Server Hub for Agent Memory](https://mcpserver.dev/s/datamcp-agent-memory-hosted-mcp-memory-server_hheh4uv)
 
-The official [Cline MCP Marketplace submission](https://github.com/cline/mcp-marketplace/issues/2097) is under review.
+The [Cline MCP Marketplace submission](https://github.com/cline/mcp-marketplace/issues/2097) is open. Use the [manual Cline setup](./llms-install.md) to connect directly.
 
 ## Contact and contributions
 

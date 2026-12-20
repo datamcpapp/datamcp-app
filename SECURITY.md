@@ -7,9 +7,9 @@
 There are two independent credential boundaries:
 
 1. An MCP client authenticates to `datamcp` with an API key or OAuth 2.0 with PKCE.
-2. `datamcp` uses the credential stored on the source connection to access PostgreSQL, MySQL, or an upstream REST API.
+2. For direct connections, `datamcp` uses the database or API credential stored on the connection. For a private database, Local Agent uses the password on the agent machine. Agent Memory uses hosted project storage.
 
-The database password or upstream API credential remains server-side instead of being copied into every AI client's configuration. Client authentication does not replace database grants or upstream API authorization.
+Keep database passwords and upstream API credentials out of AI clients. Database grants and upstream API authorization still apply.
 
 ## Scoped MCP links
 
@@ -18,15 +18,15 @@ Each generated MCP link has its own client authentication and source-specific pe
 For PostgreSQL and MySQL connections:
 
 - Read Only permits `SELECT`.
-- Read, Write & Delete permits `SELECT`, `INSERT`, `UPDATE`, and `DELETE`, but not DDL.
-- Full Access remains bounded by the effective database account.
+- Read and write permits `SELECT`, `INSERT`, `UPDATE`, and `DELETE`.
+- Full access remains bounded by the database account and source restrictions.
 - Custom permissions can narrow operations by table.
 
 For OpenAPI connections:
 
 - Read Only permits `GET` and `HEAD` while blocking `POST`, `PUT`, `PATCH`, and `DELETE`.
 - Individual operations can be hidden from discovery and execution.
-- An allowed `GET` is not guaranteed to be side-effect-free or non-sensitive; API semantics and API-side authorization remain the API owner's responsibility.
+- An allowed `GET` is not guaranteed to be side-effect-free or non-sensitive. API semantics and API-side authorization remain the API owner's responsibility.
 
 For Agent Memory sources:
 
@@ -36,21 +36,32 @@ For Agent Memory sources:
 - An MCP link can be scoped to one memory project and revoked independently.
 - Memory entries and summaries are untrusted project content until reviewed. Canonical Rules and Project Summary use a separate review boundary.
 
+## Database results and personal data
+
+A read-only query can still return customer email addresses. Restrict access in the database first. [Source PII](https://datamcp.app/pii-protection) lets you keep, tokenize, redact or omit columns. On a PostgreSQL test source, preview the result before saving. Saved rules apply to every MCP link on that source.
+
+- **PostgreSQL Protected mode** runs read-only queries and restricts filters on protected values. Every column is protected unless you explicitly mark it Keep.
+- **Compatible mode** on PostgreSQL and MySQL applies column rules and scans for common patterns. The scanner can miss sensitive text.
+
+The datamcp cloud processes the original results before returning filtered data to the client, including when you use Local Agent. OpenAPI and Agent Memory do not use these column rules.
+
 ## Credential storage
 
-Database credentials are encrypted at rest with AES-256-GCM. Use dedicated least-privilege database accounts, require provider-appropriate TLS, and avoid owner, administrator, or `root` accounts.
+For direct connections, `datamcp` encrypts PostgreSQL and MySQL credentials at rest with AES-256-GCM. Use dedicated least-privilege database accounts, require provider-appropriate TLS, and avoid owner, administrator, or `root` accounts.
+
+For private PostgreSQL or MySQL, [Local Agent Tunnel](https://datamcp.app/local-agent-tunnel) connects outbound over HTTPS. The password stays on the agent machine. SQL requests and results pass through the datamcp cloud. MySQL requires `@datamcp/agent` 0.1.11 or newer.
 
 For OpenAPI connections, `datamcp` can store an API key, a pre-issued Bearer token, HTTP Basic credentials, or custom headers and inject them into approved upstream calls. It does not currently perform upstream OAuth authorization flows or automatic upstream token refresh.
 
 ## Revocation
 
-Delete an MCP link to revoke that client's access without rotating the source credential used by other links. Inactive links are excluded from authenticated lookup.
+Revoke an MCP link to stop access through that URL. Check other links separately. A workspace key may authorize more than one link. Inactive links are excluded from authenticated lookup.
 
 Rotate the source credential separately when the database or upstream API credential itself may be compromised.
 
 ## Activity review
 
-PostgreSQL and MySQL query execution and denied operations use the database activity path. Activity can be reviewed in the product and downloaded as CSV or JSON.
+In [Activity Logs](https://datamcp.app/docs#activity-logs), review PostgreSQL and MySQL queries and denied database operations made through MCP. You can download the visible page as CSV or JSON.
 
 OpenAPI endpoint calls do not currently appear in the `datamcp` activity log. Use upstream API gateway, application, or infrastructure logs for those calls.
 
