@@ -8,6 +8,8 @@ Connect a database or API once, then give each AI client a separate HTTPS link w
 
 [Reproduce ticket #881](./examples/ticket-881/). Two guest orders cost $120 each. Find the matching order with PostgreSQL, then repeat the lookup with a protected email token through MCP.
 
+[Test row-level security with two warehouses](./examples/postgres-rls/). One product, two database logins and two stock levels. Check the rows each login can see and verify that both are denied writes.
+
 This repository contains setup instructions for the hosted service. To connect an AI client, copy the complete link URL from the dashboard. You do not need to clone this repository.
 
 - Website: [datamcp.app](https://datamcp.app)

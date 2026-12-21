@@ -1,0 +1,25 @@
+sh: line 0: locale: not found
+2026-12-21 13:34:25.094 UTC [13] WARNING:  no usable system locales were found
+waiting for server to start.... done
+server started
+postgres (PostgreSQL) 17.12
+   reader    | tenant |  sku  | units
+-------------+--------+-------+-------
+ stock_north | north  | AX-10 |     7
+ stock_north | north  | BX-70 |     5
+(2 rows)
+
+NOTICE:  PASS stock_north sees 2 rows, 12 units, AX-10 = 7
+NOTICE:  PASS explicit filter for south returns 0 rows
+NOTICE:  PASS UPDATE refused, SQLSTATE 42501 (permission denied for table lab_stock)
+   reader    | tenant |  sku  | units
+-------------+--------+-------+-------
+ stock_south | south  | AX-10 |    91
+ stock_south | south  | CX-20 |     4
+(2 rows)
+
+NOTICE:  PASS stock_south sees 2 rows, 95 units, AX-10 = 91
+NOTICE:  PASS explicit filter for north returns 0 rows
+NOTICE:  PASS UPDATE refused, SQLSTATE 42501 (permission denied for table lab_stock)
+waiting for server to shut down.... done
+server stopped
