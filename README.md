@@ -155,7 +155,7 @@ Setup guides: [Cursor](https://datamcp.app/integrations/cursor), [Claude](https:
 | Developer | $29 | $228 | 3 | 5 | 3 | 10 MB |
 | Team | $79 | $708 | 10 | 25 | 10 | 100 MB |
 
-Both plans include 30 days of activity history and Local Agent access. Team includes one PostgreSQL database monitor. Eligible users can start one 14-day trial across all plans and workspaces. A card is required. Check the first charge date and amount in Stripe and cancel before that date to avoid a charge.
+Both plans include 30 days of activity history and Local Agent access. Team includes one PostgreSQL database monitor. Eligible users can start one 14-day trial across all plans and workspaces, without a card. The plan stops after 14 days unless you add one. If you add a card, check the first charge date and amount in Billing and cancel before that date to avoid a charge.
 
 See [current pricing](https://datamcp.app/pricing) for details. Existing customers should check their workspace billing terms.
 
